@@ -1,0 +1,213 @@
+<%- include('partials-header', { title: 'Admin Dashboard - Student Learning Identification System' }) %>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h3 class="mb-0"><i class="bi bi-speedometer2"></i> Admin Dashboard</h3>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="/admin/download-excel" class="btn btn-success btn-sm"><i class="bi bi-file-earmark-excel"></i> Download Excel</a>
+    <form action="/admin/logout" method="POST">
+      <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-right"></i> Logout</button>
+    </form>
+  </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4 col-6">
+    <div class="card card-stat">
+      <small class="text-muted">Total Submissions</small>
+      <h2><%= results.length %></h2>
+    </div>
+  </div>
+  <div class="col-md-4 col-6">
+    <div class="card card-stat">
+      <small class="text-muted">Slow Learners</small>
+      <h2 style="color:#dc3545;"><%= categoryCounts['Slow Learner'] %></h2>
+    </div>
+  </div>
+  <div class="col-md-4 col-6">
+    <div class="card card-stat">
+      <small class="text-muted">Advanced Learners</small>
+      <h2 style="color:#198754;"><%= categoryCounts['Advanced Learner'] %></h2>
+    </div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card hero-card p-3">
+      <h6 class="text-center">Slow vs Advanced Learners</h6>
+      <canvas id="pieChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card hero-card p-3">
+      <h6 class="text-center">Students per Category</h6>
+      <canvas id="barChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card hero-card p-3">
+      <h6 class="text-center">Department-wise Distribution</h6>
+      <canvas id="deptChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-12">
+    <div class="card hero-card p-3">
+      <h6 class="text-center">Average Dimension Scores (Active / Sensing / Visual / Sequential) &mdash; out of 11</h6>
+      <canvas id="dimensionChart" height="100"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Search + Table -->
+<div class="card hero-card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h5 class="mb-0">All Submissions</h5>
+    <input type="text" id="searchInput" class="form-control" style="max-width: 300px;" placeholder="Search by name or roll number...">
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle" id="resultsTable">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Roll No.</th>
+          <th>Department</th>
+          <th>Sem</th>
+          <th>Active</th>
+          <th>Sensing</th>
+          <th>Visual</th>
+          <th>Sequential</th>
+          <th>Total</th>
+          <th>Avg</th>
+          <th>Category</th>
+          <th>Submitted On</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% results.forEach(function(r, i) { %>
+          <tr>
+            <td><%= i + 1 %></td>
+            <td class="search-name"><%= r.name %></td>
+            <td class="search-roll"><%= r.roll_number %></td>
+            <td><%= r.department %></td>
+            <td><%= r.semester %></td>
+            <td><%= r.active_score %></td>
+            <td><%= r.sensing_score %></td>
+            <td><%= r.visual_score %></td>
+            <td><%= r.sequential_score %></td>
+            <td><strong><%= r.total_score %></strong></td>
+            <td><%= r.avg_score %></td>
+            <td>
+              <span class="badge <%= r.learner_category === 'Slow Learner' ? 'bg-danger' : 'bg-success' %>">
+                <%= r.learner_category %>
+              </span>
+            </td>
+            <td><%= new Date(r.submission_date).toLocaleString() %></td>
+            <td>
+              <form action="/admin/delete/<%= r.student_id %>" method="POST" onsubmit="return confirm('Delete this record permanently?');">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+        <% if (results.length === 0) { %>
+          <tr><td colspan="13" class="text-center text-muted py-4">No submissions yet.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Chart.js via CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  // Data passed from server (already aggregated)
+  const categoryCounts = <%- JSON.stringify(categoryCounts) %>;
+  const deptData = <%- JSON.stringify(deptCounts) %>;
+  const dimensionAverages = <%- JSON.stringify(dimensionAverages) %>;
+
+  // ---- Pie Chart: Slow vs Advanced ----
+  new Chart(document.getElementById('pieChart'), {
+    type: 'pie',
+    data: {
+      labels: ['Slow Learner', 'Advanced Learner'],
+      datasets: [{
+        data: [categoryCounts['Slow Learner'] || 0, categoryCounts['Advanced Learner'] || 0],
+        backgroundColor: ['#dc3545', '#198754']
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+  });
+
+  // ---- Bar Chart: count per category ----
+  new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Slow Learner', 'Advanced Learner'],
+      datasets: [{
+        label: 'Number of Students',
+        data: [categoryCounts['Slow Learner'] || 0, categoryCounts['Advanced Learner'] || 0],
+        backgroundColor: ['#dc3545', '#198754']
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+
+  // ---- Department-wise stacked bar chart ----
+  const deptLabels = Object.keys(deptData);
+  new Chart(document.getElementById('deptChart'), {
+    type: 'bar',
+    data: {
+      labels: deptLabels,
+      datasets: [
+        { label: 'Slow', data: deptLabels.map(d => deptData[d]['Slow Learner'] || 0), backgroundColor: '#dc3545' },
+        { label: 'Advanced', data: deptLabels.map(d => deptData[d]['Advanced Learner'] || 0), backgroundColor: '#198754' }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+  });
+
+  // ---- Average Dimension Scores bar chart (matches PDF's 4 Excel columns) ----
+  new Chart(document.getElementById('dimensionChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Active', 'Sensing', 'Visual', 'Sequential'],
+      datasets: [{
+        label: 'Average Score (out of 11)',
+        data: [dimensionAverages.Active || 0, dimensionAverages.Sensing || 0, dimensionAverages.Visual || 0, dimensionAverages.Sequential || 0],
+        backgroundColor: ['#4361ee', '#4361ee', '#4361ee', '#4361ee']
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true, max: 11 } }
+    }
+  });
+
+  // ---- Live search filter ----
+  document.getElementById('searchInput').addEventListener('input', function () {
+    const term = this.value.toLowerCase();
+    document.querySelectorAll('#resultsTable tbody tr').forEach(row => {
+      const nameCell = row.querySelector('.search-name');
+      const rollCell = row.querySelector('.search-roll');
+      if (!nameCell || !rollCell) return; // skip "no submissions" row
+      const match = nameCell.textContent.toLowerCase().includes(term) || rollCell.textContent.toLowerCase().includes(term);
+      row.style.display = match ? '' : 'none';
+    });
+  });
+</script>
+
+<%- include('partials-footer') %>

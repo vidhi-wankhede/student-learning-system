@@ -1,0 +1,92 @@
+<%- include('partials-header', { title: 'Questionnaire - Student Learning Identification System' }) %>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+
+    <div class="card hero-card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <strong><%= student.name %></strong> (<%= student.roll_number %>) &mdash; <%= student.department %>, Sem <%= student.semester %>
+        </div>
+        <div id="progressText" class="text-muted">0 / <%= questions.length %> answered</div>
+      </div>
+      <div class="progress mt-2">
+        <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <% if (typeof error !== 'undefined' && error) { %>
+      <div class="alert alert-danger"><%= error %></div>
+    <% } %>
+
+    <p class="text-muted">Please circle / choose "a" or "b" for every question below &mdash; choose whichever applies more frequently to you.</p>
+
+    <form action="/student/submit" method="POST" id="questionnaireForm" novalidate>
+      <input type="hidden" name="student_id" value="<%= student.id %>">
+
+      <% questions.forEach(function(q, index) { %>
+        <div class="card question-card p-3">
+          <p class="mb-2">
+            <span class="question-number"><%= q.id %></span>
+            <%= q.text %>
+          </p>
+          <div class="row">
+            <div class="col-md-6">
+              <label class="option-label">
+                <input type="radio" name="q_<%= q.id %>" value="a" class="form-check-input me-2 q-radio" data-qid="<%= q.id %>" required>
+                <span>(a) <%= q.optionA %></span>
+              </label>
+            </div>
+            <div class="col-md-6">
+              <label class="option-label">
+                <input type="radio" name="q_<%= q.id %>" value="b" class="form-check-input me-2 q-radio" data-qid="<%= q.id %>" required>
+                <span>(b) <%= q.optionB %></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      <% }); %>
+
+      <div class="card hero-card p-3 mt-3 text-center">
+        <button type="submit" class="btn btn-success btn-lg" id="submitBtn">
+          <i class="bi bi-check-circle"></i> Submit Assessment
+        </button>
+        <small class="text-muted mt-2">All <%= questions.length %> questions must be answered before submitting.</small>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+<script>
+  const totalQuestions = <%= questions.length %>;
+  const radios = document.querySelectorAll('.q-radio');
+  const progressBar = document.getElementById('progressBar');
+  const progressText = document.getElementById('progressText');
+
+  function updateProgress() {
+    const answeredQids = new Set();
+    radios.forEach(r => { if (r.checked) answeredQids.add(r.dataset.qid); });
+    const count = answeredQids.size;
+    const pct = Math.round((count / totalQuestions) * 100);
+    progressBar.style.width = pct + '%';
+    progressText.textContent = count + ' / ' + totalQuestions + ' answered';
+  }
+
+  radios.forEach(r => r.addEventListener('change', updateProgress));
+
+  document.getElementById('questionnaireForm').addEventListener('submit', function (e) {
+    const answeredQids = new Set();
+    radios.forEach(r => { if (r.checked) answeredQids.add(r.dataset.qid); });
+
+    if (answeredQids.size < totalQuestions) {
+      e.preventDefault();
+      alert('Please answer all ' + totalQuestions + ' questions before submitting. You have answered ' + answeredQids.size + '.');
+      updateProgress();
+    }
+  });
+
+  updateProgress();
+</script>
+
+<%- include('partials-footer') %>

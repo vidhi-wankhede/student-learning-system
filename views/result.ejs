@@ -1,0 +1,181 @@
+<%- include('partials-header', { title: 'Your Result - Student Learning Identification System' }) %>
+
+<div class="row justify-content-center mt-3">
+  <div class="col-lg-8">
+
+    <!-- Header card -->
+    <div class="card hero-card p-4 text-center mb-4">
+      <i class="bi bi-patch-check-fill" style="font-size: 3rem; color:#198754;"></i>
+      <h3 class="mt-3">Assessment Complete!</h3>
+      <p class="text-muted"><%= student.name %> (<%= student.roll_number %>)</p>
+
+      <div class="mt-3 mb-3">
+        <span class="result-badge <%= result.learner_category === 'Slow Learner' ? 'badge-slow' : 'badge-fast' %>">
+          <%= result.learner_category %>
+        </span>
+      </div>
+
+      <h5>Total Score: <strong><%= result.total_score %></strong> / 44 &nbsp;|&nbsp; Average: <strong><%= result.avg_score %></strong></h5>
+      <p class="text-muted" style="font-size:0.85rem;">(Avg &ge; 5 = Slow Learner, Avg &lt; 5 = Advanced Learner)</p>
+    </div>
+
+    <!-- ILS-style bidirectional result graph (matches the reference image) -->
+    <div class="card hero-card p-4 mb-4">
+      <h5 class="mb-1" style="font-weight:700; font-size:1.4rem;">RESULT</h5>
+      <p style="color:#8B0000; font-size:0.85rem; margin-bottom:0.25rem;">Questionnaire Results for <%= student.name %>:</p>
+
+      <!-- Score summary row -->
+      <p style="font-size:0.85rem; margin-bottom:1.5rem;">
+        <% const dimScores = [
+            { pole: result.active_score > (11 - result.active_score) ? 'Reflective' : 'Active',   val: Math.abs(result.active_score - (11 - result.active_score)) },
+            { pole: result.sensing_score > (11 - result.sensing_score) ? 'Intuitive' : 'Sensing',  val: Math.abs(result.sensing_score - (11 - result.sensing_score)) },
+            { pole: result.visual_score > (11 - result.visual_score) ? 'Verbal' : 'Visual',        val: Math.abs(result.visual_score - (11 - result.visual_score)) },
+            { pole: result.sequential_score > (11 - result.sequential_score) ? 'Global' : 'Sequential', val: Math.abs(result.sequential_score - (11 - result.sequential_score)) }
+           ]; %>
+        <% dimScores.forEach(function(d) { %>
+          <span style="color:#555;">&#8250; <strong><%= d.pole %>: <%= d.val %></strong></span>&nbsp;&nbsp;
+        <% }); %>
+      </p>
+
+      <%
+        // Each dimension: left pole (a-pole), right pole (b-pole), a-score
+        const dims = [
+          { left: 'Active',      right: 'Reflective', aScore: result.active_score },
+          { left: 'Sensing',     right: 'Intuitive',  aScore: result.sensing_score },
+          { left: 'Visual',      right: 'Verbal',      aScore: result.visual_score },
+          { left: 'Sequential',  right: 'Global',      aScore: result.sequential_score }
+        ];
+        const MAX = 11;
+      %>
+
+      <% dims.forEach(function(d) {
+          const bScore = MAX - d.aScore;
+          // Net score: positive = leans right (b-pole), negative = leans left (a-pole)
+          const net = bScore - d.aScore;   // range -11 to +11
+          // Bar goes right if net > 0 (b-pole wins), left if net < 0 (a-pole wins)
+          const barPct = Math.round(Math.abs(net) / MAX * 50); // max 50% of half-bar
+          const goesRight = net > 0;
+          const dominantPole = net > 0 ? d.right : (net < 0 ? d.left : 'Balanced');
+          const displayVal = Math.abs(net);
+      %>
+      <div class="ils-row mb-3">
+        <div class="ils-left-label"><%= d.left %></div>
+        <div class="ils-bar-wrap">
+          <!-- Left half -->
+          <div class="ils-half ils-half-left">
+            <% if (!goesRight && net !== 0) { %>
+              <div class="ils-fill ils-fill-left" style="width:<%= barPct %>%;"></div>
+            <% } %>
+          </div>
+          <!-- Centre line + value -->
+          <div class="ils-centre">
+            <div class="ils-value"><%= displayVal %></div>
+          </div>
+          <!-- Right half -->
+          <div class="ils-half ils-half-right">
+            <% if (goesRight) { %>
+              <div class="ils-fill ils-fill-right" style="width:<%= barPct %>%;"></div>
+            <% } %>
+          </div>
+        </div>
+        <div class="ils-right-label" style="color:#8B0000;"><%= d.right %></div>
+      </div>
+      <% }); %>
+    </div>
+
+    <!-- What does this mean -->
+    <div class="card hero-card p-4 mb-4">
+      <div class="alert alert-light border text-start mb-0">
+        <strong>What does this mean?</strong>
+        <p class="mb-0 mt-2" style="font-size:0.95rem;">
+          <% if (result.learner_category === 'Slow Learner') { %>
+            Your responses show a strong lean toward the Active, Sensing, Visual, and Sequential learning styles. This generally means you benefit from hands-on practice, concrete examples, visual aids, and step-by-step instructions. A structured, repetition-friendly study approach works best for you.
+          <% } else { %>
+            Your responses show a more balanced or Reflective/Intuitive/Verbal/Global learning style. You likely grasp abstract ideas and the big picture quickly, and can work through theory-driven or self-paced material efficiently.
+          <% } %>
+        </p>
+      </div>
+    </div>
+
+    <div class="text-center">
+      <a href="/" class="btn btn-primary"><i class="bi bi-house"></i> Back to Home</a>
+    </div>
+
+  </div>
+</div>
+
+<!-- ILS graph styles -->
+<style>
+.ils-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.ils-left-label {
+  width: 90px;
+  text-align: right;
+  font-size: 0.85rem;
+  color: #555;
+  padding-right: 8px;
+  flex-shrink: 0;
+}
+.ils-right-label {
+  width: 90px;
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding-left: 8px;
+  flex-shrink: 0;
+}
+.ils-bar-wrap {
+  display: flex;
+  flex: 1;
+  height: 28px;
+  background: #e9ecef;
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+.ils-half {
+  flex: 1;
+  display: flex;
+  position: relative;
+  height: 100%;
+}
+.ils-half-left {
+  justify-content: flex-end;
+}
+.ils-half-right {
+  justify-content: flex-start;
+}
+.ils-fill {
+  background: #8B0000;
+  height: 100%;
+}
+.ils-fill-left {
+  border-radius: 3px 0 0 3px;
+}
+.ils-fill-right {
+  border-radius: 0 3px 3px 0;
+}
+.ils-centre {
+  width: 2px;
+  background: #333;
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ils-value {
+  position: absolute;
+  top: -18px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #333;
+  white-space: nowrap;
+  left: 4px;
+}
+</style>
+
+<%- include('partials-footer') %>
